@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Shorline tests</title></head>
+<body>
+<h1>Shorline tests</h1>
+<pre id="out">Running…</pre>
+<script src="scanner.js"></script>
+<script>
+(async function () {
+  const S = window.Shorline;
+  const A = (n) => '0x' + n.toString(16).padStart(40, '0');
+  const word = (hex) => '0x' + hex.replace(/^0x/, '').padStart(64, '0');
+  const list = (xs) => '0x' + [32, xs.length].map((n) => n.toString(16).padStart(64, '0')).join('') + xs.map((x) => word(x).slice(2)).join('');
+
+  // Fake chain: { address: { code, nonce, calls: {data: result}, slots: {slot: value} } }
+  function fake(world) {
+    return async (method, p) => {
+      if (method === 'eth_blockNumber') return '0x10';
+      if (method === 'eth_call') { const w = world[p[0].to] || {}; return (w.calls || {})[p[0].data] || null; }
+      const w = world[p[0]] || {};
+      if (method === 'eth_getCode') return w.code || '0x';
+      if (method === 'eth_getTransactionCount') return '0x' + (w.nonce || 0).toString(16);
+      if (method === 'eth_getStorageAt') return (w.slots || {})[p[1]] || word('0');
+      throw new Error('unexpected ' + method);
+    };
+  }
+  const run = (world, addr) => S.scan('qms', addr || A(1), fake(world));
+  const C = '0x6001';
+  const owned = (o) => ({ code: C, calls: { [S.CALL.owner]: word(o) } });
+  const safe = (signers, t) => ({ code: C, calls: { [S.CALL.getOwners]: list(signers), [S.CALL.getThreshold]: word(t.toString(16)) } });
+  const reply = (body, status) => async () => ({ status: status || 200, json: async () => body });
+
+  const tests = {
+    'single exposed owner is critical': async () => {
+      const r = await run({ [A(1)]: owned(A(9)), [A(9)]: { nonce: 5 } });
+      return r.result.level === 'critical' && r.result.keysToBreak === 1;
+    },
+    'unused owner wallet is medium, not critical': async () => {
+      const r = await run({ [A(1)]: owned(A(9)) });
+      return r.result.level === 'medium' && r.result.keysToBreak === null;
+    },
+    'renounced ownership is low': async () => (await run({ [A(1)]: owned(A(0)) })).result.level === 'low',
+    'renounced owner does not hide an exposed proxy admin': async () => {
+      const w = owned(A(0)); w.slots = { [S.SLOT.admin]: word(A(9)) };
+      return (await run({ [A(1)]: w, [A(9)]: { nonce: 1 } })).result.level === 'critical';
+    },
+    'older zos proxy admin and implementation are found': async () => {
+      const w = { code: C, slots: { [S.SLOT.legacyAdmin]: word(A(9)), [S.SLOT.legacyImplementation]: word(A(3)) } };
+      const r = await run({ [A(1)]: w, [A(3)]: { code: '0x63d505accf' }, [A(9)]: { nonce: 1 } });
+      return r.result.level === 'critical' && r.tree.controllers[0].role === 'proxy admin' && r.tree.signatureFunctions.length === 1;
+    },
+    'proxy admin contract is followed to its owner': async () => {
+      const r = await run({ [A(1)]: { code: C, slots: { [S.SLOT.admin]: word(A(2)) } }, [A(2)]: owned(A(9)), [A(9)]: { nonce: 1 } });
+      return r.result.keysToBreak === 1 && r.tree.controllers[0].node.controllers[0].node.address === A(9);
+    },
+    '2-of-3 multisig with 3 exposed signers needs 2 keys': async () => {
+      const r = await run({ [A(1)]: owned(A(2)), [A(2)]: safe([A(7), A(8), A(9)], 2), [A(7)]: { nonce: 1 }, [A(8)]: { nonce: 1 }, [A(9)]: { nonce: 1 } });
+      return r.result.level === 'high' && r.result.keysToBreak === 2;
+    },
+    '2-of-3 multisig with 1 exposed signer has no full path': async () => {
+      const r = await run({ [A(1)]: owned(A(2)), [A(2)]: safe([A(7), A(8), A(9)], 2), [A(7)]: { nonce: 1 } });
+      return r.result.level === 'medium' && r.result.keysToBreak === null && r.result.exposedCount === 1;
+    },
+    'EIP-7702 wallet counts as exposed': async () => {
+      const r = await run({ [A(1)]: owned(A(9)), [A(9)]: { code: '0xef0100' + '11'.repeat(20) } });
+      return r.result.level === 'critical';
+    },
+    'contract without known admin is unknown, never low': async () => (await run({ [A(1)]: { code: C } })).result.level === 'unknown',
+    'role admins are listed and checked': async () => {
+      const r = await run({ [A(1)]: { code: C, calls: { [S.CALL.adminCount]: word('1'), [S.CALL.adminMember + '0'.repeat(64)]: word(A(9)) } }, [A(9)]: { nonce: 3 } });
+      return r.result.level === 'critical' && r.tree.controllers[0].role === 'role admin';
+    },
+    'hidden role holders mark the scan incomplete': async () => {
+      const r = await run({ [A(1)]: { code: '0x6391d14854' } });
+      return r.result.incomplete && r.result.level === 'unknown';
+    },
+    'permit is found in the implementation behind a proxy': async () => {
+      const r = await run({ [A(1)]: { code: C, slots: { [S.SLOT.implementation]: word(A(3)) } }, [A(3)]: { code: '0x63d505accf' } });
+      return r.tree.signatureFunctions.join().includes('ERC-2612');
+    },
+    'ownership loop ends': async () => (await run({ [A(1)]: owned(A(2)), [A(2)]: owned(A(1)) })).tree.controllers[0].node.controllers[0].node.kind === 'seen',
+    'non-address return value is ignored': async () => {
+      const r = await run({ [A(1)]: { code: C, calls: { [S.CALL.owner]: '0x' + 'ff'.repeat(32) } } });
+      return r.tree.controllers.length === 0;
+    },
+    'plain wallet scan': async () => (await run({ [A(1)]: { nonce: 2 } })).result.title.includes('published'),
+    'bad address is rejected': async () => { try { await S.scan('qms', '0x123', fake({})); return false; } catch (e) { return /full address/.test(e.message); } },
+    'reverted call means no function': async () => (await S.createRpc('x', reply({ error: { code: 3, message: 'execution reverted' } }))('eth_call', [])) === null,
+    'rate limit is an error, not "no admin"': async () => {
+      try { await S.createRpc('x', reply({ error: { code: -32005, message: 'rate limit' } }, 429))('eth_call', []); return false; } catch (e) { return /rate limit/.test(e.message); }
+    }
+  };
+
+  const lines = [];
+  let failed = 0;
+  await Promise.all(Object.entries(tests).map(async ([name, fn]) => {
+    let ok = false, why = '';
+    try { ok = await fn(); } catch (e) { why = ' (' + e.message + ')'; }
+    if (!ok) failed++;
+    lines.push((ok ? 'PASS ' : 'FAIL ') + name + why);
+  }));
+  const total = lines.length;
+  document.getElementById('out').textContent = lines.sort().join('\n') + '\n\n' + (total - failed) + '/' + total + ' passed';
+})();
+</script>
+</body>
+</html>
