@@ -4,6 +4,8 @@ Quantum-risk scanner for smart contracts. It finds the exposed admin keys behind
 
 **Live:** https://iamiskender.github.io/shorline/
 
+**Report:** [Who controls the verified contracts on QMS Testnet?](https://iamiskender.github.io/shorline/report.html)
+
 ## Why
 
 A wallet publishes its public key the first time it sends a transaction. A large enough quantum computer could use Shor's algorithm to turn that public key into the private key. No public machine can do this today, but replacing the keys behind a protocol takes time.
@@ -33,6 +35,7 @@ To link to a scan, use `#network/address`, for example `#qms/0x59Ca63b6C1e0B4237
 
 - This is an early version and not a security audit.
 - An `owner` can be powerful or almost powerless. Shorline does not judge what the role can do.
+- Admin functions such as `governor()`, `admin()` or `feeToSetter()` are not read yet.
 - Custom access control, and roles that cannot be listed onchain, can be missed. The report says so when it detects this.
 - "Not exposed" covers one chain only. The same key may have been used on another chain or to sign a message offchain.
 - Signature functions are found by looking for their selectors in bytecode, so false matches are possible.

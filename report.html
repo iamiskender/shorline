@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who controls the verified contracts on QMS Testnet? | Shorline</title>
+<meta name="description" content="A scan of all 1,499 verified contracts on QMS Testnet. 49 of the 52 with a traceable admin depend on one exposed key.">
+<style>
+:root{--bg:#eef3f2;--ink:#10292f;--soft:#4c666b;--line:#c3d2d1;--card:#fff;--sea:#0b5c6b;--critical:#a8261c}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1a1e;--ink:#e3efee;--soft:#9db5b7;--line:#27424a;--card:#11262c;--sea:#5cc3d3;--critical:#ff8f84}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,"Segoe UI",sans-serif}
+main,header,footer{max-width:760px;margin:0 auto;padding:0 20px}
+header{padding-top:28px;display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+.brand{font-weight:700;font-size:20px;letter-spacing:-.01em;color:var(--ink);text-decoration:none}
+a{color:var(--sea)}
+:focus-visible{outline:3px solid var(--sea);outline-offset:2px}
+h1{font-size:clamp(29px,5vw,42px);line-height:1.12;letter-spacing:-.025em;margin:52px 0 14px;text-wrap:balance}
+h2{font-size:23px;line-height:1.3;margin:44px 0 10px}
+.date{color:var(--soft);margin:0 0 30px}
+.finding{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:26px;margin:0 0 26px}
+.finding strong{display:block;font-size:clamp(40px,9vw,60px);line-height:1.05;letter-spacing:-.02em;color:var(--critical);font-variant-numeric:tabular-nums}
+.finding p{margin:10px 0 0;font-size:19px}
+table{width:100%;border-collapse:collapse;margin:16px 0}
+th,td{text-align:left;padding:11px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:15px;color:var(--soft)}
+td:last-child,th:last-child{text-align:right;font-variant-numeric:tabular-nums;padding-left:20px;white-space:nowrap}
+tfoot td{font-weight:700;border-bottom:0}
+li{margin-bottom:9px}
+footer{border-top:1px solid var(--line);color:var(--soft);font-size:15px;padding-top:22px;padding-bottom:44px;margin-top:52px}
+</style>
+</head>
+<body>
+<header><a class="brand" href="./">Shorline</a><a href="./">Scan a contract</a></header>
+<main>
+<h1>Who controls the verified contracts on QMS Testnet?</h1>
+<p class="date">Scanned on 29 December 2026 at block 252,266</p>
+
+<div class="finding">
+  <strong>49 of 52</strong>
+  <p>contracts with an admin that Shorline could trace depend on one key that is already exposed.</p>
+</div>
+
+<p>A wallet publishes its public key when it sends a transaction. A large enough quantum computer could one day turn that public key into the private key. No known quantum computer can do this today, so this is a future risk and not a current attack.</p>
+<p>These are testnet contracts, and using one developer wallet is normal there. The result matters because the same setup often moves to mainnet. It is much easier to change the owner before a contract holds real value.</p>
+
+<h2>What the scan found</h2>
+<table>
+  <thead><tr><th>Result</th><th>Contracts</th></tr></thead>
+  <tbody>
+    <tr><td>One exposed key leads to an admin role</td><td>49</td></tr>
+    <tr><td>Admin found, but not enough exposed keys to reach it</td><td>2</td></tr>
+    <tr><td>Owner is the zero address</td><td>1</td></tr>
+    <tr><td>Owner is another contract, and its admin could not be traced</td><td>7</td></tr>
+    <tr><td>No admin found by the standard checks</td><td>1,440</td></tr>
+  </tbody>
+  <tfoot><tr><td>All verified contracts</td><td>1,499</td></tr></tfoot>
+</table>
+<p>Most of the last group is not surprising: 1,098 of the 1,440 are named Counter, a common tutorial contract.</p>
+<ul>
+  <li><strong>24 wallets control all 49 contracts.</strong> 11 of them control more than one, and the largest number for a single wallet is five.</li>
+  <li><strong>Only one contract is a Safe-style multisig.</strong> It needs 3 of 3 signatures, and one of its signers has not sent a transaction on QMS. Its exposed keys are not enough to control it.</li>
+  <li><strong>37 contracts include <code>permit</code>.</strong> It relies on ECDSA signatures from users, so changing the admin key does not protect it.</li>
+</ul>
+
+<h2>What builders can do now</h2>
+<ol>
+  <li>List every admin role and the wallet behind it.</li>
+  <li>Before mainnet, move ownership from a single wallet to a multisig. Use signers that have not sent transactions. This lowers the risk but is not a permanent quantum fix.</li>
+  <li>Choose an owner that can change its signature scheme later, such as a smart account.</li>
+  <li>Practice the ownership transfer on testnet.</li>
+</ol>
+
+<h2>How it was measured</h2>
+<p>The list came from the QMS explorer. All contracts were read at the same finalized block, and none of the scans failed. For all 24 exposed wallets behind the 49 contracts, the explorer also showed outgoing transactions.</p>
+
+<h2>What this report does not show</h2>
+<ul>
+  <li><strong>How powerful each admin is.</strong> Some owners can move funds or upgrade code. Others can only change a small setting.</li>
+  <li><strong>Every admin.</strong> At least 11 contracts in the “no admin found” or “could not be traced” groups have a governor, admin, guardian or fee-setter function that Shorline does not read yet. The real number of contracts with an admin is therefore higher than 52.</li>
+  <li><strong>Unverified contracts.</strong> The network has about 336,000 contracts, and only the verified ones were scanned.</li>
+  <li><strong>Security in general.</strong> This is not an audit. Contract and wallet addresses are left out because the aim is to show a pattern, not to single out teams.</li>
+</ul>
+
+<p><a href="./">Scan your own contract</a> or <a href="https://github.com/iamiskender/shorline/issues/1">tell me what is wrong or missing</a>.</p>
+</main>
+<footer>Shorline is an independent project and is not run by the QMS team.</footer>
+</body>
+</html>

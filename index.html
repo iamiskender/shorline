@@ -16,6 +16,7 @@ main,header,footer{max-width:880px;margin:0 auto;padding:0 20px}
 header{padding-top:28px;display:flex;justify-content:space-between;align-items:baseline;gap:16px}
 .brand{font-weight:700;font-size:20px;letter-spacing:-.01em}
 a{color:var(--sea)}
+nav{display:flex;gap:4px 18px;flex-wrap:wrap;justify-content:flex-end}
 h1{font-size:clamp(30px,5.4vw,46px);line-height:1.1;letter-spacing:-.025em;margin:52px 0 14px;max-width:17ch;text-wrap:balance}
 .lead{color:var(--soft);font-size:18px;max-width:58ch;margin:0 0 28px}
 form{display:grid;grid-template-columns:170px 1fr auto;gap:10px}
@@ -57,7 +58,7 @@ footer{color:var(--soft);font-size:15px;padding-top:22px;padding-bottom:44px}
 </style>
 </head>
 <body>
-<header><span class="brand">Shorline</span><a href="https://github.com/iamiskender/shorline">Source code</a></header>
+<header><span class="brand">Shorline</span><nav><a href="report.html">QMS Testnet report</a> <a href="https://github.com/iamiskender/shorline">Source code</a></nav></header>
 <main>
 <h1>Who could take over this contract?</h1>
 <p class="lead">Every wallet that has sent a transaction has published its public key. A large enough quantum computer could turn that into the private key. Shorline finds which of those keys control a smart contract.</p>
