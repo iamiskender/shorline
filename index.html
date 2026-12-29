@@ -37,6 +37,7 @@ button:disabled{opacity:.6;cursor:wait}
 .level{color:var(--tone);font-weight:700}
 .verdict h2{margin:2px 0 6px;font-size:24px;line-height:1.25}
 .verdict p{margin:0;color:var(--soft)}
+.verdict .meaning{margin-top:10px;color:var(--ink);max-width:62ch}
 section h3{font-size:19px;margin:34px 0 10px}
 .tree,.tree ul{list-style:none;margin:0;padding:0}
 .tree ul{margin-left:14px;padding-left:18px;border-left:2px solid var(--line)}
@@ -90,6 +91,14 @@ footer{color:var(--soft);font-size:15px;padding-top:22px;padding-bottom:44px}
     ['USDC on Ethereum', 'ethereum', '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48']
   ];
   const LEVEL = { critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low', unknown: 'Needs manual review' };
+  // Plain-language meaning of each result, shown next to the verdict.
+  const MEANING = {
+    critical: 'This is a future risk, not a current attack: no known quantum computer can break these keys today. Shorline does not measure how much power the admin role has.',
+    high: 'This is a future risk, not a current attack: no known quantum computer can break these keys today.',
+    medium: 'Admin wallets were found, but not enough of their public keys are visible on this chain to reach an admin role.',
+    low: 'No exposed key was found here. This is not a security audit.',
+    unknown: 'This is neither good nor bad. The contract may have no admin, or it may use custom access control that this scan does not recognize. Review it by hand.'
+  };
   let current = 0;
   let last = null;
 
@@ -118,7 +127,7 @@ footer{color:var(--soft);font-size:15px;padding-top:22px;padding-bottom:44px}
     if (n.kind === 'unresolved') return ['Not followed further', ''];
     if (n.kind === 'multisig') return ['Multisig, ' + n.threshold + ' of ' + n.controllers.length + ' signatures needed', ''];
     if (n.kind === 'contract') return [n.controllers.length ? 'Contract' : 'Contract, no admin found by the standard checks', ''];
-    if (n.nonce > 0) return ['Public key exposed, ' + n.nonce.toLocaleString('en-US') + ' transactions sent', 'bad'];
+    if (n.nonce > 0) return ['Public key exposed, ' + n.nonce.toLocaleString('en-US') + (n.nonce === 1 ? ' transaction sent' : ' transactions sent'), 'bad'];
     if (n.delegated) return ['Public key exposed by an EIP-7702 delegation', 'bad'];
     return ['No transactions sent on this chain', 'ok'];
   }
@@ -147,7 +156,7 @@ footer{color:var(--soft);font-size:15px;padding-top:22px;padding-bottom:44px}
   function markdown(r) {
     const c = S.CHAINS[r.chain];
     const lines = ['# Shorline report', '', '- Contract: `' + r.address + '`', '- Network: ' + c.name + ' (' + c.id + '), block ' + r.block,
-      '- Risk: ' + LEVEL[r.result.level] + '. ' + r.result.title, '- Exposed keys needed: ' + (r.result.keysToBreak || 'none found'), '', '## Control chain', ''];
+      '- Risk: ' + LEVEL[r.result.level] + '. ' + r.result.title, '- Exposed keys needed: ' + (r.result.keysToBreak || 'none found'), '- Meaning: ' + MEANING[r.result.level], '', '## Control chain', ''];
     (function rec(n, role, d) {
       lines.push('  '.repeat(d) + '- ' + role + ' `' + n.address + '`: ' + describe(n)[0]);
       n.notes.forEach((x) => lines.push('  '.repeat(d + 1) + '- Note: ' + x));
@@ -175,6 +184,7 @@ footer{color:var(--soft);font-size:15px;padding-top:22px;padding-bottom:44px}
       : 'No controlling wallet was found.';
     if (res.incomplete) detail += ' Part of the access control could not be resolved.';
     body.append(el('p', '', detail + ' ' + chain.name + ', block ' + r.block.toLocaleString('en-US') + '.'));
+    body.append(el('p', 'meaning', MEANING[res.level]));
     v.append(count, body);
     out.append(v);
 
